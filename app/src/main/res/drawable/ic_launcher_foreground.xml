@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Сонце -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M71,35m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+
+    <!-- Рамка сонячної панелі -->
+    <path
+        android:fillColor="#1E3A5F"
+        android:strokeColor="#99F6E4"
+        android:strokeWidth="2.5"
+        android:pathData="M34,44 L74,44 L80,74 L28,74 Z" />
+
+    <!-- Сітка комірок панелі -->
+    <path
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.5"
+        android:pathData="M31,59 L77,59 M54,44 L54,74 M42,44 L39,74 M66,44 L69,74" />
+</vector>

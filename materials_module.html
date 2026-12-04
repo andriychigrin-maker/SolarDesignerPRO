@@ -1,0 +1,343 @@
+<!-- Модуль витратних матеріалів для solar_designer_pro.html -->
+<section id="materialsPage" class="card" style="margin-top:14px; padding:14px; border:1px solid #d0d7de; border-radius:10px; background:#fff;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+    <h3 style="margin:0; font-size:16px;">Витратні матеріали на об'єкті</h3>
+    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+      <button type="button" onclick="exportMaterialsCSV()">Зберегти матеріали (CSV)</button>
+      <button type="button" onclick="printMaterialsReport()">Друк / PDF матеріалів</button>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:10px;">
+    <div>
+      <label style="font-size:12px; display:block; margin-bottom:3px;">Швидкий вибір або назва</label>
+      <input id="matName" list="solarMaterialsPreset" type="text" placeholder="Напр. Кабель сонячний 6 мм²" style="width:100%; padding:7px; box-sizing:border-box;">
+      <datalist id="solarMaterialsPreset">
+        <option value="Кабель сонячний 6 мм² (чорний)">
+        <option value="Кабель сонячний 6 мм² (червоний)">
+        <option value="Конектори MC4 (пара)">
+        <option value="Профіль алюмінієвий 40x40">
+        <option value="З'єднувач профілю">
+        <option value="Прижим міжпанельний (середній)">
+        <option value="Прижим крайній">
+        <option value="Крюк даховий (нержавійка)">
+        <option value="Гвинт-шуруп (шпилька) M10x200">
+        <option value="Гофротруба УФ-стійка Ø20/25">
+        <option value="Кабельні стяжки УФ-стійкі (уп.)">
+        <option value="Кабель ПВ-3 16 мм² (заземлення)">
+        <option value="Клема заземлення на профіль">
+        <option value="Автоматичний вимикач DC / AC">
+        <option value="ОПН (захист від перенапруг)">
+        <option value="Герметик покрівельний">
+      </datalist>
+    </div>
+
+    <div>
+      <label style="font-size:12px; display:block; margin-bottom:3px;">Кількість</label>
+      <input id="matQty" type="number" step="0.01" min="0" value="1" style="width:100%; padding:7px; box-sizing:border-box;">
+    </div>
+
+    <div>
+      <label style="font-size:12px; display:block; margin-bottom:3px;">Од. виміру</label>
+      <select id="matUnit" style="width:100%; padding:7px; box-sizing:border-box;">
+        <option value="шт">шт</option>
+        <option value="м">м</option>
+        <option value="пара">пара</option>
+        <option value="уп">уп</option>
+        <option value="компл">компл</option>
+        <option value="кг">кг</option>
+      </select>
+    </div>
+
+    <div>
+      <label style="font-size:12px; display:block; margin-bottom:3px;">Ціна за од. (опц.)</label>
+      <input id="matPrice" type="number" step="0.01" min="0" placeholder="0.00" style="width:100%; padding:7px; box-sizing:border-box;">
+    </div>
+
+    <div>
+      <label style="font-size:12px; display:block; margin-bottom:3px;">Примітка</label>
+      <input id="matNote" type="text" placeholder="Стрінг 1, дах, щиток..." style="width:100%; padding:7px; box-sizing:border-box;">
+    </div>
+  </div>
+
+  <div style="display:flex; gap:8px; margin-bottom:12px;">
+    <button type="button" onclick="addMaterialItem()" style="padding:8px 14px; font-weight:bold;">+ Додати матеріал</button>
+    <button type="button" onclick="clearMaterialsList()" style="padding:8px 12px;">Очистити список</button>
+  </div>
+
+  <div style="overflow-x:auto;">
+    <table style="width:100%; border-collapse:collapse; font-size:13px;">
+      <thead>
+        <tr style="background:#f3f5f8; text-align:left;">
+          <th style="border:1px solid #d0d7de; padding:6px;">№</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">Матеріал</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">К-сть</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">Од.</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">Ціна</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">Сума</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">Примітка</th>
+          <th style="border:1px solid #d0d7de; padding:6px;">Дія</th>
+        </tr>
+      </thead>
+      <tbody id="materialsTableBody"></tbody>
+      <tfoot>
+        <tr style="background:#eef3f9; font-weight:bold;">
+          <td colspan="5" style="border:1px solid #d0d7de; padding:6px; text-align:right;">Загальна вартість матеріалів:</td>
+          <td id="materialsTotalCell" colspan="3" style="border:1px solid #d0d7de; padding:6px;">0.00</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+<script>
+const MATERIALS_STORAGE_KEY = 'solar_designer_materials_v1';
+let spentMaterials = [];
+
+function loadMaterialsFromStorage() {
+  try {
+    const raw = localStorage.getItem(MATERIALS_STORAGE_KEY);
+    spentMaterials = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(spentMaterials)) spentMaterials = [];
+  } catch (e) {
+    spentMaterials = [];
+  }
+  renderMaterialsTable();
+}
+
+function saveMaterialsToStorage() {
+  try {
+    localStorage.setItem(MATERIALS_STORAGE_KEY, JSON.stringify(spentMaterials));
+  } catch (e) {}
+  if (typeof persistAutosave === 'function') {
+    persistAutosave();
+  }
+}
+
+function addMaterialItem() {
+  const nameEl = document.getElementById('matName');
+  const qtyEl = document.getElementById('matQty');
+  const unitEl = document.getElementById('matUnit');
+  const priceEl = document.getElementById('matPrice');
+  const noteEl = document.getElementById('matNote');
+
+  const name = (nameEl.value || '').trim();
+  const qty = parseFloat(qtyEl.value) || 0;
+  const unit = unitEl.value || 'шт';
+  const price = parseFloat(priceEl.value) || 0;
+  const note = (noteEl.value || '').trim();
+
+  if (!name) {
+    alert('Вкажіть назву витратного матеріалу');
+    nameEl.focus();
+    return;
+  }
+  if (qty <= 0) {
+    alert('Кількість має бути більшою за 0');
+    qtyEl.focus();
+    return;
+  }
+
+  spentMaterials.push({
+    id: Date.now(),
+    date: new Date().toLocaleDateString('uk-UA'),
+    name,
+    qty,
+    unit,
+    price,
+    total: +(qty * price).toFixed(2),
+    note
+  });
+
+  nameEl.value = '';
+  qtyEl.value = '1';
+  priceEl.value = '';
+  noteEl.value = '';
+
+  saveMaterialsToStorage();
+  renderMaterialsTable();
+}
+
+function removeMaterialItem(index) {
+  spentMaterials.splice(index, 1);
+  saveMaterialsToStorage();
+  renderMaterialsTable();
+}
+
+function clearMaterialsList() {
+  if (!spentMaterials.length) return;
+  if (!confirm('Очистити весь список витрачених матеріалів?')) return;
+  spentMaterials = [];
+  saveMaterialsToStorage();
+  renderMaterialsTable();
+}
+
+function renderMaterialsTable() {
+  const tbody = document.getElementById('materialsTableBody');
+  const totalCell = document.getElementById('materialsTotalCell');
+  if (!tbody) return;
+
+  if (!spentMaterials.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="border:1px solid #d0d7de; padding:10px; text-align:center; color:#666;">Ще не додано жодного матеріалу</td></tr>';
+    if (totalCell) totalCell.textContent = '0.00';
+    return;
+  }
+
+  let grandTotal = 0;
+  tbody.innerHTML = spentMaterials.map((m, idx) => {
+    const sum = (Number(m.qty) || 0) * (Number(m.price) || 0);
+    grandTotal += sum;
+    return `
+      <tr>
+        <td style="border:1px solid #d0d7de; padding:6px;">${idx + 1}</td>
+        <td style="border:1px solid #d0d7de; padding:6px;">${escapeHtmlMat(m.name)}</td>
+        <td style="border:1px solid #d0d7de; padding:6px;">${m.qty}</td>
+        <td style="border:1px solid #d0d7de; padding:6px;">${escapeHtmlMat(m.unit)}</td>
+        <td style="border:1px solid #d0d7de; padding:6px;">${m.price ? Number(m.price).toFixed(2) : '-'}</td>
+        <td style="border:1px solid #d0d7de; padding:6px;"><b>${sum ? sum.toFixed(2) : '-'}</b></td>
+        <td style="border:1px solid #d0d7de; padding:6px;">${escapeHtmlMat(m.note || '')}</td>
+        <td style="border:1px solid #d0d7de; padding:6px; text-align:center;">
+          <button type="button" onclick="removeMaterialItem(${idx})" style="padding:2px 7px;">✕</button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  if (totalCell) totalCell.textContent = grandTotal.toFixed(2);
+}
+
+function escapeHtmlMat(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function exportMaterialsCSV() {
+  const projectName = (document.getElementById('project')?.value || 'Solar-Project').trim();
+  const safeName = projectName.toLowerCase().replace(/[^a-zа-яіїєґ0-9-_]+/gi, '-') || 'solar-project';
+
+  const header = ['№', 'Дата', 'Матеріал', 'Кількість', 'Од.', 'Ціна', 'Сума', 'Примітка'];
+  let grandTotal = 0;
+
+  const rows = spentMaterials.map((m, idx) => {
+    const sum = (Number(m.qty) || 0) * (Number(m.price) || 0);
+    grandTotal += sum;
+    return [
+      idx + 1,
+      m.date || '',
+      m.name || '',
+      m.qty,
+      m.unit || 'шт',
+      (Number(m.price) || 0).toFixed(2),
+      sum.toFixed(2),
+      (m.note || '').replace(/?
+/g, ' ')
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
+  });
+
+  rows.push(`"";"";"РАЗОМ";"";"";"";"${grandTotal.toFixed(2)}";""`);
+
+  const csvContent = '﻿' + [header.join(';'), ...rows].join('
+');
+  const fileName = `${safeName}-materials.csv`;
+
+  if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === 'function') {
+    window.AndroidBridge.saveTextFile(csvContent, fileName, 'text/csv');
+    return;
+  }
+
+  const url = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+}
+
+function printMaterialsReport() {
+  const projectName = (document.getElementById('project')?.value || 'Об’єкт СЕС').trim();
+  const clientName = (document.getElementById('client')?.value || '').trim();
+  const address = (document.getElementById('address')?.value || '').trim();
+
+  let grandTotal = 0;
+  const rowsHtml = spentMaterials.map((m, idx) => {
+    const sum = (Number(m.qty) || 0) * (Number(m.price) || 0);
+    grandTotal += sum;
+    return `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtmlMat(m.name)}</td>
+        <td>${m.qty}</td>
+        <td>${escapeHtmlMat(m.unit)}</td>
+        <td>${m.price ? Number(m.price).toFixed(2) : '-'}</td>
+        <td><b>${sum ? sum.toFixed(2) : '-'}</b></td>
+        <td>${escapeHtmlMat(m.note || '')}</td>
+      </tr>`;
+  }).join('');
+
+  const reportHtml = `<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Витратні матеріали — ${escapeHtmlMat(projectName)}</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #111; margin: 16mm; font-size: 12px; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  .meta { margin-bottom: 14px; color: #444; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #888; padding: 6px 8px; text-align: left; }
+  th { background: #f0f3f7; font-weight: bold; }
+  tfoot td { background: #e8eef5; font-weight: bold; }
+</style>
+</head>
+<body>
+  <h1>Відомість витратних матеріалів</h1>
+  <div class="meta">
+    <div><b>Проєкт:</b> ${escapeHtmlMat(projectName)}</div>
+    ${clientName ? `<div><b>Замовник:</b> ${escapeHtmlMat(clientName)}</div>` : ''}
+    ${address ? `<div><b>Адреса:</b> ${escapeHtmlMat(address)}</div>` : ''}
+    <div><b>Дата формування:</b> ${new Date().toLocaleDateString('uk-UA')}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>№</th>
+        <th>Найменування матеріалу</th>
+        <th>К-сть</th>
+        <th>Од.</th>
+        <th>Ціна</th>
+        <th>Сума</th>
+        <th>Примітка</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml || '<tr><td colspan="7" style="text-align:center;">Витратних матеріалів не додано</td></tr>'}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="5" style="text-align:right;">РАЗОМ ВАРТІСТЬ:</td>
+        <td colspan="2">${grandTotal.toFixed(2)}</td>
+      </tr>
+    </tfoot>
+  </table>
+</body>
+</html>`;
+
+  if (window.AndroidBridge && typeof window.AndroidBridge.printHtmlReport === 'function') {
+    window.AndroidBridge.printHtmlReport(reportHtml, `Матеріали_${projectName}`);
+    return;
+  }
+
+  const w = window.open('', '_blank');
+  if (w) {
+    w.document.write(reportHtml);
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadMaterialsFromStorage);
+</script>
