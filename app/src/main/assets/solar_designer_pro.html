@@ -3915,7 +3915,22 @@ function formatStringsSummaryText(){
   const t=tr();
   const {counts,unassigned}=getStringsSummaryData();
   const parts=counts.map((c,idx)=>`${t.stringPrefix} ${idx+1}: ${c} ${t.panelUnitWord}`);
-  if(unassigned>0)parts.push(`${t.unassignedLabel}: ${unassigned}`);
+  if(unassigned>0){
+    const byRoof={};
+    panels.forEach((p,idx)=>{
+      const s=safeInt(p.string,0);
+      if(!(s>=1 && s<=counts.length)){
+        const rIdx=p.roofIndex||0;
+        const rName=roofs[rIdx]?.name || `${t.roofPrefix} ${rIdx+1}`;
+        if(!byRoof[rName])byRoof[rName]=[];
+        byRoof[rName].push(`#${idx+1}`);
+      }
+    });
+    const details=Object.entries(byRoof)
+      .map(([rName,nums])=>`${rName}: ${nums.length} (${nums.join(', ')})`)
+      .join('; ');
+    parts.push(`${t.unassignedLabel}: ${unassigned} [${details}]`);
+  }
   return parts.join(' • ');
 }
 
@@ -4573,6 +4588,36 @@ function renderSceneToCanvas(targetCv,overrideScale=scale,overridePan=pan){
     tctx.rotate(-Math.PI/2);
     tctx.fillText(`${safeNum(r.h,6).toFixed(2)} ${t.unitM}`,0,0);
     tctx.restore();
+
+    // Показ вільних панелей (без стрінга) з правого боку конкретного даху
+    const freeOnRoof=[];
+    panels.forEach((p,pIdx)=>{
+      if((p.roofIndex||0)===rIdx && !safeInt(p.string,0)){
+        freeOnRoof.push(`#${pIdx+1}`);
+      }
+    });
+    if(freeOnRoof.length>0){
+      tctx.save();
+      const freeFont=Math.max(10*k,Math.min(12*k,fontScale-1*k));
+      tctx.font=`bold ${Math.round(freeFont)}px Arial`;
+      const freeLabel=`⚠ ${t.unassignedLabel}: ${freeOnRoof.length} (${freeOnRoof.join(', ')})`;
+      const padX=6*k, badgeH=freeFont+8*k;
+      const badgeW=tctx.measureText(freeLabel).width+padX*2;
+      const badgeX=rx+rw+8*k;
+      const badgeY=ry+rh/2-badgeH/2;
+
+      tctx.fillStyle='#fef3c7';
+      tctx.strokeStyle='#d97706';
+      tctx.lineWidth=1.5*k;
+      tctx.fillRect(badgeX,badgeY,badgeW,badgeH);
+      tctx.strokeRect(badgeX,badgeY,badgeW,badgeH);
+
+      tctx.fillStyle='#92400e';
+      tctx.textAlign='left';
+      tctx.textBaseline='middle';
+      tctx.fillText(freeLabel,badgeX+padX,badgeY+badgeH/2+0.5*k);
+      tctx.restore();
+    }
     tctx.textAlign='left';
 
     if(Array.isArray(r.vertices) && r.vertices.length){
