@@ -16,17 +16,23 @@ function exportWorkLogCSV() {
     const hoursNum = Number(item.hours ?? item.totalHours ?? 0);
     totalMinutes += Math.round(hoursNum * 60);
 
-    return [date, worker, start, end, pauseMin, hoursNum.toFixed(2), (item.note || item.comment || '').replace(/?
-/g, ' ')]
-      .map(v => `"${String(v).replace(/"/g, '""')}"`)
-      .join(';');
-  });
+   return [
+  date,
+  worker,
+  start,
+  end,
+  pauseMin,
+  hoursNum.toFixed(2),
+(item.note || item.comment || '').replace(/[\r\n]+/g, ' ')
+]
+  .map(v => `"${String(v).replace(/"/g, '""')}"`)
+  .join(';');
+});
 
   const totalHoursStr = (totalMinutes / 60).toFixed(2);
   rows.push(`"РАЗОМ";"";"";"";"";"${totalHoursStr}";""`);
 
-  const csvContent = '﻿' + [header.join(';'), ...rows].join('
-');
+ const csvContent = '\uFEFF' + [header.join(';'), ...rows].join('\n');
   const fileName = `${safeName}-work-hours.csv`;
 
   if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === 'function') {

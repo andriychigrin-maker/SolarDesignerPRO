@@ -704,6 +704,27 @@ footer{max-width:1500px;margin:0 auto;padding:0 14px 20px;color:#68766e;font-siz
     display:none!important;
   }
 }
+
+/* === Materials Module (.mat-*) === */
+.mat-card{margin-top:14px;padding:12px;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:var(--card,#f8fafc)}
+.mat-header,.mat-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mat-actions{display:flex;gap:6px;flex-wrap:wrap}
+.mat-form{display:grid;grid-template-columns:2fr 1.2fr .8fr .7fr .9fr 1.3fr auto;gap:8px;margin:12px 0}
+.mat-form input,.mat-form select,.mat-form button,.mat-actions button{padding:7px 9px;border-radius:7px;border:1px solid var(--line,#cbd5e1);background:var(--bg,#ffffff);color:var(--ink,#0f172a);font-size:13px}
+.mat-form button[type="submit"],.mat-actions button.primary{background:var(--accent,#0f766e);color:#ffffff;border-color:transparent;font-weight:600;cursor:pointer}
+.mat-actions button,.mat-del-btn{cursor:pointer}
+.mat-table-wrap{overflow-x:auto}
+.mat-table{width:100%;border-collapse:collapse;font-size:13px}
+.mat-table th,.mat-table td{border-bottom:1px solid var(--line,#e2e8f0);padding:7px 6px;text-align:left;vertical-align:middle}
+.mat-table td:last-child,.mat-table th:last-child{text-align:right;white-space:nowrap}
+.mat-inline-input{width:76px;padding:4px 6px;border-radius:5px;border:1px solid var(--line,#cbd5e1);background:var(--bg,#ffffff);color:var(--ink,#0f172a);font-size:12.5px}
+.mat-del-btn{padding:3px 7px;border-radius:6px;border:1px solid var(--line,#cbd5e1);background:transparent;color:inherit;font-size:12px}
+.mat-footer{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#cbd5e1);font-size:13px}
+@media (max-width:768px){
+  .mat-form{grid-template-columns:1fr 1fr}
+  .mat-form button[type="submit"]{grid-column:1 / -1}
+}
+
 </style>
 </head>
 <body data-tab="canvas">
@@ -987,6 +1008,57 @@ footer{max-width:1500px;margin:0 auto;padding:0 14px 20px;color:#68766e;font-siz
         <button type="button" class="secondary" onclick="switchTab('guide')"><span data-i18n="openGuideBtn">📖 Інструкція, версія та нотатки</span></button>
       </div>
       <p class="hint" data-i18n="pdfHint">Для збереження в PDF натисни «Друк» і в системному вікні обери «Зберегти як PDF».</p>
+
+      <div id="materialsModuleRoot" class="mat-card">
+        <div class="mat-header">
+          <div>
+            <h3 style="margin:0;font-size:15px;">Витратні матеріали</h3>
+            <small id="matProjectLabel" style="opacity:.75;">Проєкт: —</small>
+          </div>
+          <div class="mat-actions">
+            <button type="button" id="matExportCsvBtn">Експорт CSV</button>
+            <button type="button" id="matPrintBtn">Друк</button>
+          </div>
+        </div>
+
+        <form id="matAddForm" class="mat-form">
+          <input type="text" id="matName" placeholder="Назва матеріалу (напр., Кабель DC 6 мм², Дюбель)" required />
+          <select id="matCategory">
+            <option value="Кріплення">Кріплення</option>
+            <option value="Кабель та електрика">Кабель та електрика</option>
+            <option value="Конструкція">Конструкція</option>
+            <option value="Інше">Інше</option>
+          </select>
+          <input type="number" id="matQty" step="any" min="0.01" value="1" placeholder="К-сть" required />
+          <input type="text" id="matUnit" value="шт" placeholder="Од." />
+          <input type="number" id="matPrice" step="0.01" min="0" value="0" placeholder="Ціна" />
+          <input type="text" id="matNote" placeholder="Примітка" />
+          <button type="submit" id="matAddBtn">+ Додати</button>
+        </form>
+
+        <div class="mat-table-wrap">
+          <table class="mat-table" id="matTable">
+            <thead>
+              <tr>
+                <th>Матеріал</th>
+                <th>Категорія</th>
+                <th>К-сть</th>
+                <th>Ціна</th>
+                <th>Сума</th>
+                <th>Примітка</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="matTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="mat-footer">
+          <span>Позицій: <strong id="matCount">0</strong></span>
+          <span>Разом: <strong id="matTotal">0.00</strong></span>
+        </div>
+      </div>
+
     </div>
 
     <!-- Сторінка / вкладка щоденного обліку часу та фото проробленої роботи -->
@@ -5727,6 +5799,7 @@ function projectData(){
     caseRef:($('caseRef')?.value || '').trim(),
     notes:($('extraNotes')?.value || '').trim(),
     addressQuery:($('addressQuery')?.value || '').trim(),
+    spentMaterials:(typeof MaterialsModule!=='undefined'?MaterialsModule.getCurrentProjectMaterials():[]),
     workLog:{
       activeDayIdx:workLog.activeDayIdx,
       days:workLog.days.map(d=>({
@@ -6080,6 +6153,9 @@ function applyProjectObject(o){
   syncStundennachweisUI();
   draw();
   stats();
+  if(o && Array.isArray(o.spentMaterials) && typeof MaterialsModule!=='undefined'){
+    MaterialsModule.setCurrentProjectMaterials(o.spentMaterials);
+  }
   return true;
 }
 
@@ -6767,7 +6843,169 @@ function buildStundennachweisPrintHtml(){
       <div><div>${esc(t.snSigEmployeeLabel)}:</div><div class="line">${esc(stundennachweis.sigEmployee || '')}</div></div>
       <div><div>${esc(t.snSigCustomerLabel)}:</div><div class="line">${esc(stundennachweis.sigCustomer || '')}</div></div>
     </div>
-  </body></html>`;
+  
+<script>
+(function(){
+  function getStringCount(){
+    const el = document.getElementById('strings');
+    return Math.max(1, Math.min(32, parseInt(el && el.value, 10) || 1));
+  }
+
+  function getSelectedStringNum(){
+    const sel = document.getElementById('activeString');
+    return Math.max(1, Math.min(getStringCount(), parseInt(sel && sel.value, 10) || 1));
+  }
+
+  function ensureManagerBox(){
+    if(document.getElementById('stringManagerCard')) return;
+    const strBox = document.querySelector('.sec-export .string-box');
+    if(!strBox) return;
+
+    const card = document.createElement('div');
+    card.id = 'stringManagerCard';
+    card.style.cssText = 'margin-top:8px;padding:8px 10px;border:1px solid #c6d7cf;border-radius:8px;background:#ffffff';
+    card.innerHTML = `
+     card.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
+        <strong id="smSelectedTitle" style="font-size:12px;color:#102a24">Обраний стрінг: S1</strong>
+        <span id="smSelectedMeta" style="font-size:11px;color:#586960"></span>
+      </div>
+      <div class="grid2" style="margin-bottom:6px">
+        <div>
+          <label style="margin-top:0;font-size:11px">Номер / перейменування</label>
+          <input id="smRenameInput" type="text" placeholder="Напр.: S1 або Стрінг 1" style="padding:6px 8px;font-size:12px">
+        </div>
+        <div>
+          <label style="margin-top:0;font-size:11px">Кількість панелей</label>
+          <input id="smPanelCountInput" type="number" min="0" max="200" style="padding:6px 8px;font-size:12px">
+        </div>
+      </div>
+      <div class="btns" style="margin:4px 0 0">
+        <button type="button" class="secondary" id="smSaveBtn" style="min-height:34px;padding:6px 10px;font-size:12px">💾 Зберегти стрінг</button>
+        <button type="button" class="warn" id="smDeleteBtn" style="min-height:34px;padding:6px 10px;font-size:12px">🗑 Видалити стрінг</button>
+      </div>
+    `;
+    strBox.appendChild(card);
+    document.getElementById('smSaveBtn').addEventListener('click', saveEditedString);
+    document.getElementById('smDeleteBtn').addEventListener('click', deleteSelectedString);
+    const activeSel = document.getElementById('activeString');
+    if(activeSel){
+      activeSel.addEventListener('change', refreshStringManagerUI);
+    }
+    const stringsInp = document.getElementById('strings');
+    if(stringsInp){
+      stringsInp.addEventListener('change', refreshStringManagerUI);
+    }
+  }
+
+  function refreshStringManagerUI(){
+    ensureManagerBox();
+    const sNum = getSelectedStringNum();
+    const titleEl = document.getElementById('smSelectedTitle');
+    const metaEl = document.getElementById('smSelectedMeta');
+    const renameInp = document.getElementById('smRenameInput');
+    const countInp = document.getElementById('smPanelCountInput');
+    const colSel = document.getElementById('stringColor');
+
+    let assignedCount = 0;
+    if(Array.isArray(window.panels)){
+      assignedCount = window.panels.filter(p => parseInt(p.string, 10) === sNum).length;
+    }
+
+    if(titleEl){
+      const customName = (window.customStringNames && window.customStringNames[sNum]) ? ` (${window.customStringNames[sNum]})` : '';
+      titleEl.textContent = `Обраний стрінг: S${sNum}${customName}`;
+    }
+    if(metaEl){
+      metaEl.textContent = `Призначено: ${assignedCount} панелей`;
+    }
+    if(renameInp && document.activeElement !== renameInp){
+      renameInp.value = (window.customStringNames && window.customStringNames[sNum]) ? window.customStringNames[sNum] : `S${sNum}`;
+    }
+    if(countInp && document.activeElement !== countInp){
+      countInp.value = String(assignedCount);
+    }
+    if(colSel && typeof ensureStringColor === 'function'){
+      colSel.value = ensureStringColor(sNum);
+    }
+  }
+
+  function saveEditedString(){
+    const sNum = getSelectedStringNum();
+    const renameInp = document.getElementById('smRenameInput');
+    const countInp = document.getElementById('smPanelCountInput');
+    const colSel = document.getElementById('stringColor');
+
+    window.customStringNames = window.customStringNames || {};
+    if(renameInp && renameInp.value.trim()){
+      window.customStringNames[sNum] = renameInp.value.trim();
+    }
+    if(colSel && typeof stringColors === 'object' && STRING_COLORS[colSel.value]){
+      stringColors[sNum] = colSel.value;
+    }
+
+    const desiredCount = Math.max(0, parseInt(countInp && countInp.value, 10) || 0);
+    if(Array.isArray(window.panels) && typeof normalizeAndSyncStrings === 'function'){
+      normalizeAndSyncStrings();
+      const currentIndices = [];
+      window.panels.forEach((p, idx) => {
+        if(parseInt(p.string, 10) === sNum) currentIndices.push(idx);
+      });
+
+      if(currentIndices.length > desiredCount){
+        const toUnassign = currentIndices.slice(desiredCount);
+        toUnassign.forEach(idx => {
+          if(window.panels[idx]) window.panels[idx].string = null;
+        });
+      }else if(currentIndices.length < desiredCount){
+        const needed = desiredCount - currentIndices.length;
+        let added = 0;
+        for(let i = 0; i < window.panels.length && added < needed; i++){
+          const sVal = parseInt(window.panels[i].string, 10) || 0;
+          if(!sVal){
+            window.panels[i].string = sNum;
+            added++;
+          }
+        }
+      }
+      if(typeof rebuildRoutesFromPanels === 'function') rebuildRoutesFromPanels();
+      if(typeof draw === 'function') draw();
+      if(typeof stats === 'function') stats();
+      if(typeof persistAutosave === 'function') persistAutosave();
+    }
+    refreshStringManagerUI();
+  }
+
+  function deleteSelectedString(){
+    const sNum = getSelectedStringNum();
+    if(Array.isArray(window.panels)){
+      window.panels.forEach(p => {
+        if(parseInt(p.string, 10) === sNum){
+          p.string = null;
+        }
+      });
+    }
+    if(typeof stringRoutes === 'object' && stringRoutes){
+      delete stringRoutes[sNum];
+    }
+    if(window.customStringNames){
+      delete window.customStringNames[sNum];
+    }
+    if(typeof rebuildRoutesFromPanels === 'function') rebuildRoutesFromPanels();
+    if(typeof draw === 'function') draw();
+    if(typeof stats === 'function') stats();
+    if(typeof persistAutosave === 'function') persistAutosave();
+    refreshStringManagerUI();
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    refreshStringManagerUI();
+    setTimeout(refreshStringManagerUI, 300);
+  });
+  window.refreshStringManagerUI = refreshStringManagerUI;
+</script>
+
+</body></html>`;
 }
 
 function printStundennachweis(){
@@ -7603,4 +7841,286 @@ setTimeout(function(){ if(typeof renderMonthlyStundenzettel==='function') render
     }, 1200);
   });
 })();
+
+const MaterialsModule = (() => {
+  const STORAGE_KEY = 'solar_designer_materials_by_project_v1';
+  let state = {
+    byProject: {}
+  };
+
+  function getProjectKey() {
+    const el = document.querySelector('#project');
+    const val = el && typeof el.value === 'string' ? el.value.trim() : '';
+    return val || 'default_project';
+  }
+
+  function ensureProjectList(key = getProjectKey()) {
+    if (!Array.isArray(state.byProject[key])) {
+      state.byProject[key] = [];
+    }
+    return state.byProject[key];
+  }
+
+  function saveLocal(triggerAutosave = true) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+    if (triggerAutosave && typeof window.persistAutosave === 'function') {
+      try { window.persistAutosave(); } catch (_) {}
+    }
+  }
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.byProject === 'object') {
+          state.byProject = parsed.byProject;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function render() {
+  const key = getProjectKey();
+  const list = ensureProjectList(key);
+
+  const labelEl = document.getElementById('matProjectLabel');
+  const tbody = document.getElementById('matTbody');
+  const countEl = document.getElementById('matCount');
+  const totalEl = document.getElementById('matTotal');
+
+  if (labelEl) labelEl.textContent = `Проєкт: ${key}`;
+  if (!tbody) return;
+
+  if (!list.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align:center; opacity:0.7;">Матеріали ще не додано</td>
+      </tr>
+    `;
+    if (countEl) countEl.textContent = '0';
+    if (totalEl) totalEl.textContent = '0.00';
+    return;
+  }
+
+  let totalSum = 0;
+  tbody.innerHTML = list.map(item => {
+    const id = escapeHtml(item.id ?? '');
+    const qty = Math.max(0, Number(item.qty) || 0);
+    const price = Math.max(0, Number(item.price) || 0);
+    const sum = Math.round(qty * price * 100) / 100;
+    totalSum += sum;
+
+    return `
+      <tr data-id="${id}">
+        <td>${escapeHtml(item.name ?? '')}</td>
+        <td>${escapeHtml(item.category ?? '')}</td>
+        <td>
+          <input type="number" step="any" min="0" class="mat-inline-input mat-qty-input" data-id="${id}" value="${qty}" />
+          <span>${escapeHtml(item.unit || 'шт')}</span>
+        </td>
+        <td>
+          <input type="number" step="0.01" min="0" class="mat-inline-input mat-price-input" data-id="${id}" value="${price}" />
+        </td>
+        <td class="mat-row-sum"><strong>${sum.toFixed(2)}</strong></td>
+        <td>${escapeHtml(item.note ?? '')}</td>
+        <td>
+          <button type="button" class="mat-del-btn" data-id="${id}" title="Видалити">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  if (countEl) countEl.textContent = String(list.length);
+  if (totalEl) totalEl.textContent = totalSum.toFixed(2);
+}
+
+  function addItem(e) {
+    if (e) e.preventDefault();
+    const nameEl = document.getElementById('matName');
+    const catEl = document.getElementById('matCategory');
+    const qtyEl = document.getElementById('matQty');
+    const unitEl = document.getElementById('matUnit');
+    const priceEl = document.getElementById('matPrice');
+    const noteEl = document.getElementById('matNote');
+
+    const name = (nameEl?.value || '').trim();
+    const qty = parseFloat(qtyEl?.value || '0');
+    const price = parseFloat(priceEl?.value || '0');
+
+    if (!name || !(qty > 0)) return;
+
+    const list = ensureProjectList();
+    list.push({
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      category: catEl?.value || 'Інше',
+      qty,
+      unit: (unitEl?.value || 'шт').trim() || 'шт',
+      price: isNaN(price) || price < 0 ? 0 : price,
+      note: (noteEl?.value || '').trim()
+    });
+
+    if (nameEl) { nameEl.value = ''; nameEl.focus(); }
+    if (qtyEl) qtyEl.value = '1';
+    if (priceEl) priceEl.value = '0';
+    if (noteEl) noteEl.value = '';
+
+    saveLocal(true);
+    render();
+  }
+
+  function updateItemField(id, field, rawVal) {
+    const key = getProjectKey();
+    const list = ensureProjectList(key);
+    const target = list.find(item => item.id === id);
+    if (!target) return;
+    const num = parseFloat(rawVal);
+    if (!isNaN(num) && num >= 0) {
+      target[field] = num;
+      saveLocal(true);
+      render();
+    }
+  }
+
+  function removeItem(id) {
+    const key = getProjectKey();
+    const list = ensureProjectList(key);
+    state.byProject[key] = list.filter(item => item.id !== id);
+    saveLocal(true);
+    render();
+  }
+
+  function exportCsv() {
+    const key = getProjectKey();
+    const list = ensureProjectList(key);
+    const rows = [
+      ['Проєкт', 'Матеріал', 'Категорія', 'Кількість', 'Од.', 'Ціна', 'Сума', 'Примітка']
+    ];
+
+    list.forEach(i => {
+      const qty = Number(i.qty) || 0;
+      const price = Number(i.price) || 0;
+      rows.push([
+        key, i.name, i.category, qty, i.unit || 'шт',
+        price.toFixed(2), (qty * price).toFixed(2), i.note || ''
+      ]);
+    });
+
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const filename = `materials_${key.replace(/[^\w\-]+/g, '_')}.csv`;
+
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === 'function') {
+      window.AndroidBridge.saveTextFile(filename, csv, 'text/csv');
+      return;
+    }
+
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function printReport() {
+    const key = getProjectKey();
+    const list = ensureProjectList(key);
+    const total = list.reduce((acc, i) => acc + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
+
+    const html = `
+      <html><head><meta charset="utf-8"><title>Витратні матеріали — ${escapeHtml(key)}</title>
+      <style>body{font-family:Arial,sans-serif;padding:16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:left}</style></head>
+      <body>
+        <h2>Витратні матеріали — ${escapeHtml(key)}</h2>
+        <table>
+          <thead><tr><th>Матеріал</th><th>Категорія</th><th>К-сть</th><th>Ціна</th><th>Сума</th><th>Примітка</th></tr></thead>
+          <tbody>
+            ${list.map(i => {
+              const q = Number(i.qty) || 0;
+              const p = Number(i.price) || 0;
+              return `<tr><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.category)}</td><td>${q} ${escapeHtml(i.unit || 'шт')}</td><td>${p.toFixed(2)}</td><td>${(q * p).toFixed(2)}</td><td>${escapeHtml(i.note || '')}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        <p style="margin-top:12px;"><strong>Разом: ${total.toFixed(2)}</strong></p>
+      </body></html>
+    `;
+
+    if (window.AndroidBridge) {
+      if (typeof window.AndroidBridge.printHtmlReport === 'function') {
+        window.AndroidBridge.printHtmlReport(html);
+        return;
+      }
+      if (typeof window.AndroidBridge.printHtml === 'function') {
+        window.AndroidBridge.printHtml(html);
+        return;
+      }
+    }
+
+    const w = window.open('', '_blank');
+    if (w) {
+      w.document.write(html);
+      w.document.close();
+      w.print();
+    }
+  }
+
+  function getCurrentProjectMaterials() {
+    return ensureProjectList(getProjectKey()).map(i => ({ ...i }));
+  }
+
+  function setCurrentProjectMaterials(items) {
+    if (!Array.isArray(items)) return;
+    const key = getProjectKey();
+    state.byProject[key] = items.map((i, idx) => ({
+      id: i && i.id ? String(i.id) : `${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      name: String(i?.name ?? '').trim(),
+      category: String(i?.category ?? 'Інше').trim() || 'Інше',
+      qty: Number(i?.qty) || 0,
+      unit: String(i?.unit ?? 'шт').trim() || 'шт',
+      price: Number(i?.price) || 0,
+      note: String(i?.note ?? '').trim()
+    })).filter(i => i.name);
+    saveLocal(false);
+    render();
+  }
+
+  function init() {
+    loadLocal();
+    document.getElementById('matAddForm')?.addEventListener('submit', addItem);
+    document.getElementById('matExportCsvBtn')?.addEventListener('click', exportCsv);
+    document.getElementById('matPrintBtn')?.addEventListener('click', printReport);
+    const tbody = document.getElementById('matTbody');
+    tbody?.addEventListener('click', e => {
+      const btn = e.target.closest('.mat-del-btn');
+      if (btn?.dataset.id) removeItem(btn.dataset.id);
+    });
+    tbody?.addEventListener('change', e => {
+      const target = e.target;
+      if (target?.classList?.contains('mat-qty-input') && target.dataset.id) {
+        updateItemField(target.dataset.id, 'qty', target.value);
+      } else if (target?.classList?.contains('mat-price-input') && target.dataset.id) {
+        updateItemField(target.dataset.id, 'price', target.value);
+      }
+    });
+    document.querySelector('#project')?.addEventListener('input', render);
+    document.querySelector('#project')?.addEventListener('change', render);
+    render();
+  }
+
+  return { init, render, getCurrentProjectMaterials, setCurrentProjectMaterials };
+})();
+
+document.addEventListener('DOMContentLoaded', () => MaterialsModule.init());
+
 </script>
