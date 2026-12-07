@@ -7783,11 +7783,10 @@ setTimeout(function(){ if(typeof renderMonthlyStundenzettel==='function') render
 
 <script>
 (function(){
-  const GH_REPO_KEY = 'solar_gh_releases_repo_v1';
-  const APP_VERSION_LABEL = '0.1'; // або '0.2' для наступного релізу
+ const GH_REPO_KEY = 'solar_gh_releases_repo_v1';
+  const APP_VERSION_LABEL = '1.0.38';
   // Must match app/build.gradle.kts versionCode and the GitHub tag.
-  const APP_VERSION_CODE = 1; // або наступне число, більше за поточний versionCode у build.gradle.kts
-
+  const APP_VERSION_CODE = 10038;
   function getSavedGhRepo(){
     try { return (localStorage.getItem(GH_REPO_KEY) || '').trim(); } catch(_) { return ''; }
   }
