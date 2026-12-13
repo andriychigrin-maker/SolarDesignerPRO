@@ -317,6 +317,9 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.webView)
         webView.settings.apply {
+            databaseEnabled = true
+            allowUniversalAccessFromFileURLs = true
+            allowFileAccessFromFileURLs = true
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = true
@@ -327,7 +330,7 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
         }
-
+        webView.addJavascriptInterface(PrintBridge(this, webView), "AndroidPrint")
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.webViewClient = WebViewClient()
 

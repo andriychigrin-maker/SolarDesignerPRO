@@ -16,8 +16,8 @@ val releaseSigningReady = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
-val configuredVersionCode = providers.gradleProperty("VERSION_CODE").orNull?.toIntOrNull() ?: 10038
-val configuredVersionName = providers.gradleProperty("VERSION_NAME").orNull ?: "1.0.38"
+val configuredVersionCode = providers.gradleProperty("VERSION_CODE").orNull?.toIntOrNull() ?: 10039
+val configuredVersionName = providers.gradleProperty("VERSION_NAME").orNull ?: "1.0.339"
 android {
     namespace = "com.solardesigner.pro"
     compileSdk {
